@@ -47,4 +47,22 @@ async function notify(r) {
     text: Object.entries(r).map(([k, v]) => k + ": " + v).join("\n") });
 }
 
+// Private page where you read your requests: open /admin and type your ADMIN_TOKEN
+const ADMIN_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Requests</title>
+<style>body{font:16px system-ui;background:#000;color:#eee;max-width:720px;margin:0 auto;padding:20px}input,button{font:inherit;padding:12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;width:100%;margin:6px 0}button{cursor:pointer;background:#eee;color:#000;font-weight:700}.c{border:1px solid #333;border-radius:14px;padding:16px;margin:14px 0;background:#111}.c p{white-space:pre-wrap}.m{color:#999;font-size:14px}</style></head>
+<body><h1>Customer requests</h1><input id="t" type="password" placeholder="Admin password" autocomplete="current-password"><button id="b">Show requests</button><p id="s" class="m"></p><div id="l"></div><script src="/admin.js"></script></body></html>`;
+const ADMIN_JS = `document.getElementById("b").addEventListener("click",function(){
+var s=document.getElementById("s"),l=document.getElementById("l");s.textContent="Loading...";
+fetch("/api/requests",{headers:{Authorization:"Bearer "+document.getElementById("t").value}}).then(function(r){
+if(r.status===401){s.textContent="Wrong password.";return null}return r.json()}).then(function(rows){
+if(!rows)return;l.textContent="";s.textContent=rows.length+" request(s)";
+rows.forEach(function(x){var c=document.createElement("div");c.className="c";
+var h=document.createElement("h3");h.textContent=x.name+" wants "+x.need;
+var p=document.createElement("p");p.textContent=x.message;
+var m=document.createElement("div");m.className="m";
+m.textContent=[x.email,x.phone,x.budget,x.timeline,new Date(x.created).toLocaleString()].filter(Boolean).join(" | ");
+c.appendChild(h);c.appendChild(p);c.appendChild(m);l.appendChild(c)})}).catch(function(){s.textContent="Could not reach the server. Try again in a minute."})});`;
+app.get("/admin", rateLimit({ windowMs: 6e4, max: 30 }), (q, r) => r.set("Cache-Control", "no-store").type("html").send(ADMIN_HTML));
+app.get("/admin.js", (q, r) => r.set("Cache-Control", "no-store").type("js").send(ADMIN_JS));
+
 app.listen(process.env.PORT || 3000);
